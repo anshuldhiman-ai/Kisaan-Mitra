@@ -1,0 +1,144 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap');
+@import "tailwindcss";
+
+/*
+  Kisan Mitra — warm / earthy design system.
+  Tailwind v4: custom design tokens declared with @theme become utilities
+  (bg-leaf, text-soil, ...). Palette is natural, high-contrast and calm — built
+  for smallholder farmers, many reading on phones in bright sun.
+*/
+@theme {
+  --color-cream: #fbf7ee;      /* page background — warm paper */
+  --color-wheat: #efe4cd;      /* soft panels / borders */
+  --color-wheat-soft: #f5edda;
+  --color-leaf: #4d7c0f;       /* primary green (lime-700) */
+  --color-leaf-dark: #3f6212;  /* pressed / hover green */
+  --color-leaf-deep: #365314;  /* darkest green for text */
+  --color-sprout: #84cc16;     /* bright green accent */
+  --color-soil: #6b4423;       /* earthy brown */
+  --color-sun: #eab308;        /* warm sun/wheat accent */
+  --color-terracotta: #c2410c; /* warm accent / soft errors */
+  --color-sky: #0284c7;        /* weather accent */
+  --color-bark: #3a3631;       /* primary text */
+  --color-clay: #857c70;       /* secondary text */
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", "Inter", Georgia, serif;
+
+  --shadow-soft: 0 1px 2px rgba(58, 54, 49, 0.04), 0 8px 24px -12px rgba(58, 54, 49, 0.18);
+  --shadow-lift: 0 2px 4px rgba(58, 54, 49, 0.05), 0 18px 40px -16px rgba(58, 54, 49, 0.28);
+
+  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade: fade 0.4s ease both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-10px) rotate(4deg); }
+}
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(132, 204, 22, 0.45); }
+  70%  { box-shadow: 0 0 0 14px rgba(132, 204, 22, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(132, 204, 22, 0); }
+}
+
+* { -webkit-tap-highlight-color: transparent; }
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background-color: var(--color-cream);
+  color: var(--color-bark);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  /* layered warm light so the page has depth, not a flat wash */
+  background-image:
+    radial-gradient(1100px 520px at 12% -8%, rgba(132, 204, 22, 0.16), transparent 55%),
+    radial-gradient(900px 460px at 96% 2%, rgba(234, 179, 8, 0.14), transparent 50%),
+    radial-gradient(1000px 700px at 50% 118%, rgba(107, 68, 35, 0.10), transparent 55%);
+  background-attachment: fixed;
+}
+
+/* Utility helpers used across the app */
+.animate-rise { animation: var(--animate-rise); }
+.animate-fade { animation: var(--animate-fade); }
+.animate-float { animation: var(--animate-float); }
+.pulse-ring { animation: pulse-ring 2.4s ease-out infinite; }
+
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px) saturate(1.1);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+
+/* Shimmer skeleton block for the loading state */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(239, 228, 205, 0.55) 25%,
+    rgba(245, 237, 218, 0.9) 37%,
+    rgba(239, 228, 205, 0.55) 63%
+  );
+  background-size: 800px 100%;
+  animation: var(--animate-shimmer);
+  border-radius: 0.75rem;
+}
+
+/* Nicely styled markdown inside the advice card */
+.advice-prose h1,
+.advice-prose h2,
+.advice-prose h3 {
+  color: var(--color-leaf-deep);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 1.25rem 0 0.5rem;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.advice-prose h1 { font-size: 1.4rem; }
+.advice-prose h2 { font-size: 1.22rem; }
+.advice-prose h3 { font-size: 1.08rem; }
+.advice-prose p { margin: 0.6rem 0; line-height: 1.75; }
+.advice-prose ul,
+.advice-prose ol { margin: 0.6rem 0; padding-left: 1.5rem; line-height: 1.75; }
+.advice-prose li { margin: 0.4rem 0; padding-left: 0.15rem; }
+.advice-prose ul { list-style: none; }
+.advice-prose ul > li::before {
+  content: "🌿";
+  font-size: 0.8em;
+  margin-left: -1.4rem;
+  margin-right: 0.55rem;
+}
+.advice-prose ol { list-style: decimal; }
+.advice-prose ol > li::marker { color: var(--color-leaf); font-weight: 700; }
+.advice-prose strong { color: var(--color-soil); font-weight: 700; }
+.advice-prose code {
+  background: var(--color-wheat-soft);
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.4rem;
+  font-size: 0.9em;
+}
+.advice-prose a { color: var(--color-leaf); text-decoration: underline; }
+.advice-prose blockquote {
+  border-left: 3px solid var(--color-sprout);
+  margin: 0.8rem 0;
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: var(--color-clay);
+}
+.advice-prose > *:first-child { margin-top: 0; }
+.advice-prose > *:last-child { margin-bottom: 0; }

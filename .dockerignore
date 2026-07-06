@@ -1,0 +1,22 @@
+# Python / general
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv
+venv/
+*.zip
+
+# Node / frontend
+frontend/node_modules
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# OS / editor
+.DS_Store
+.claude/
+
+# Build output is regenerated in the Docker image
+frontend/dist
+backend/static
