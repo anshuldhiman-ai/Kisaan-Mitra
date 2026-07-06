@@ -39,23 +39,21 @@ load_dotenv()  # also pick up a backend-local .env if one exists
 
 # Fast, multimodal models that support function calling, in preference order.
 # flash-lite goes first: it answers in a few seconds, has the largest free-tier
-# quota, and is rarely congested. gemini-2.5-flash is last because on free tier
-# it is limited to ~20 requests/day and, when overloaded, hangs ~90s before
-# returning 503 — the main cause of multi-minute responses. All three handle
-# this task well.
+# quota, and is rarely congested. gemini-2.0-flash is second with good quota.
+# gemini-2.5-flash is REMOVED due to extremely low free tier quota (20 requests/day)
+# which causes frequent 429 errors. The remaining models handle this task well.
 MODEL_CANDIDATES = [
     "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
-    "gemini-2.5-flash",
 ]
 
 # Sticky preference: once a model works (or the first one starts 503ing), start
 # subsequent requests with the model that actually responded, so every user
 # after the first doesn't pay the failover cost again.
-_preferred_model = MODEL_CANDIDATES[0]
+_preferred_model = MODEL_CANDIDATES[0]  # Always start with highest quota model
 
 # Track models that are currently quota-exhausted to avoid retrying them
-_quota_exhausted_models = set()
+_quota_exhausted_models = set()  # Cleared for new API key
 _quota_exhausted_reset_time = 0
 _quota_cooldown_seconds = 300  # 5 minutes cooldown for quota-exhausted models
 
@@ -297,6 +295,7 @@ def _generate_with_fallback(client, contents, config):
     Remembers the model that worked so later requests go straight to it.
     
     Also tracks quota-exhausted models and skips them for a cooldown period.
+    For 503 errors, retries with exponential backoff before failing over.
     """
     global _preferred_model, _quota_exhausted_models, _quota_exhausted_reset_time
     
@@ -317,27 +316,43 @@ def _generate_with_fallback(client, contents, config):
         order = MODEL_CANDIDATES
     
     last_err = None
+    max_retries = 2  # Retry 503 errors up to 2 times per model
+    
     for model in order:
-        try:
-            response = client.models.generate_content(
-                model=model, contents=contents, config=config
-            )
-            _preferred_model = model
-            return response
-        except genai_errors.APIError as e:
-            error_code = getattr(e, "code", None)
-            if error_code in (429, 500, 503, 504):
-                # Mark this model as quota-exhausted for 429 errors specifically
-                if error_code == 429:
-                    _quota_exhausted_models.add(model)
-                    _quota_exhausted_reset_time = current_time
+        for attempt in range(max_retries + 1):
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=contents, config=config
+                )
+                _preferred_model = model
+                return response
+            except genai_errors.APIError as e:
+                error_code = getattr(e, "code", None)
+                if error_code in (429, 500, 503, 504):
+                    # Mark this model as quota-exhausted for 429 errors specifically
+                    if error_code == 429:
+                        _quota_exhausted_models.add(model)
+                        _quota_exhausted_reset_time = current_time
+                        last_err = e
+                        break  # Don't retry quota errors
+                    # For 503 (high demand), retry with backoff
+                    if error_code == 503 and attempt < max_retries:
+                        backoff = (attempt + 1) * 2  # 2s, 4s backoff
+                        time.sleep(backoff)
+                        last_err = e
+                        continue
+                    last_err = e
+                    break  # Move to next model
+                raise
+            except httpx.HTTPError as e:
+                # Timeouts / dropped connections — treat like an overloaded model.
+                if attempt < max_retries:
+                    backoff = (attempt + 1) * 1  # 1s, 2s backoff for network errors
+                    time.sleep(backoff)
+                    last_err = e
+                    continue
                 last_err = e
-                continue
-            raise
-        except httpx.HTTPError as e:
-            # Timeouts / dropped connections — treat like an overloaded model.
-            last_err = e
-            continue
+                break
     raise last_err
 
 
@@ -477,8 +492,23 @@ def get_advice(
         )
 
     except Exception as e:  # noqa: BLE001 - keep the demo alive no matter what
+        error_msg = str(e)
+        # Provide more helpful messages for common errors
+        if "503" in error_msg or "UNAVAILABLE" in error_msg:
+            return (
+                "⚠️ The AI service is currently experiencing high demand. "
+                "This is temporary - please wait a moment and try again. "
+                f"Error: {type(e).__name__}"
+            )
+        elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            return (
+                "⚠️ API quota limit reached. This usually resets daily. "
+                "Please try again later or use a different API key. "
+                f"Error: {type(e).__name__}"
+            )
         return (
             "⚠️ Something went wrong while generating advice "
             f"({type(e).__name__}: {e}).\n\n"
             "Please check your GEMINI_API_KEY and internet connection, then try again."
         )
+
